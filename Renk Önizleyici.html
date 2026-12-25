@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Renk Önizleyici</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Temel yazı tipi ve akış ayarları */
+        body {
+            font-family: 'gg sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        /* Gerçek Discord metin içi gradyan sınıfı (arka plan kutusu yok) */
+        .gradient-text {
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+            display: inline-block;
+            font-weight: 600;
+        }
+
+        /* Tema CSS Değişkenleri: Discord Gece (#1A1B1E) */
+        body.theme-night {
+            --dc-bg-app: #111214;
+            --dc-bg-main: #1A1B1E;
+            --dc-bg-sidebar: #141517;
+            --dc-bg-header: #1A1B1E;
+            --dc-bg-hover: rgba(255, 255, 255, 0.05);
+            --dc-bg-selected: rgba(88, 101, 242, 0.16);
+            --dc-bg-panel: #141517;
+            --dc-bg-input: #1E1F22;
+            --dc-border: rgba(255, 255, 255, 0.07);
+            --dc-text-normal: #DBDEE1;
+            --dc-text-header: #F2F3F5;
+            --dc-text-muted: #949BA4;
+        }
+
+        /* Tema CSS Değişkenleri: Klasik Koyu (#313338) */
+        body.theme-classic {
+            --dc-bg-app: #1E1F22;
+            --dc-bg-main: #313338;
+            --dc-bg-sidebar: #2B2D31;
+            --dc-bg-header: #313338;
+            --dc-bg-hover: rgba(255, 255, 255, 0.06);
+            --dc-bg-selected: rgba(88, 101, 242, 0.22);
+            --dc-bg-panel: #2B2D31;
+            --dc-bg-input: #1E1F22;
+            --dc-border: rgba(255, 255, 255, 0.08);
+            --dc-text-normal: #DBDEE1;
+            --dc-text-header: #F2F3F5;
+            --dc-text-muted: #949BA4;
+        }
+
+        /* Tema CSS Değişkenleri: Açık Tema (#FFFFFF) */
+        body.theme-light {
+            --dc-bg-app: #E3E5E8;
+            --dc-bg-main: #FFFFFF;
+            --dc-bg-sidebar: #F2F3F5;
+            --dc-bg-header: #FFFFFF;
+            --dc-bg-hover: rgba(6, 6, 7, 0.04);
+            --dc-bg-selected: rgba(88, 101, 242, 0.12);
+            --dc-bg-panel: #F2F3F5;
+            --dc-bg-input: #E3E5E8;
+            --dc-border: rgba(6, 6, 7, 0.09);
+            --dc-text-normal: #313338;
+            --dc-text-header: #060607;
+            --dc-text-muted: #4E5058;
+        }
+
+        /* Tema yardımcı sınıfları */
+        .dc-app { background-color: var(--dc-bg-app); color: var(--dc-text-normal); }
+        .dc-main { background-color: var(--dc-bg-main); }
+        .dc-sidebar { background-color: var(--dc-bg-sidebar); border-color: var(--dc-border); }
+        .dc-header { background-color: var(--dc-bg-header); border-color: var(--dc-border); }
+        .dc-panel { background-color: var(--dc-bg-panel); border-color: var(--dc-border); }
+        .dc-input { background-color: var(--dc-bg-input); color: var(--dc-text-header); border-color: var(--dc-border); }
+        .dc-text-header { color: var(--dc-text-header); }
+        .dc-text-muted { color: var(--dc-text-muted); }
+        .dc-border { border-color: var(--dc-border); }
+
+        .dc-role-row {
+            transition: background-color 0.12s ease, border-color 0.12s ease;
+        }
+        .dc-role-row:hover {
+            background-color: var(--dc-bg-hover);
+        }
+        .dc-role-row.selected {
+            background-color: var(--dc-bg-selected);
+            border-left-color: #5865F2;
+        }
+
+        /* İnce Discord kaydırma çubuğu */
+        .dc-scroll::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .dc-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .dc-scroll::-webkit-scrollbar-thumb {
+            background: rgba(128, 132, 142, 0.35);
+            border-radius: 9999px;
+        }
+        .dc-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(128, 132, 142, 0.55);
+        }
+
+        /* Renk seçici input görünümü */
+        input[type="color"] {
+            -webkit-appearance: none;
+            appearance: none;
+            border: none;
+            padding: 0;
+            background: none;
+            cursor: pointer;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch {
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 0.5rem;
+        }
+
+        /* Toast bildirim animasyonu */
+        @keyframes toastSlide {
+            0% { opacity: 0; transform: translate(-50%, 16px); }
+            15% { opacity: 1; transform: translate(-50%, 0); }
+            85% { opacity: 1; transform: translate(-50%, 0); }
+            100% { opacity: 0; transform: translate(-50%, 10px); }
+        }
+        .toast-show {
+            animation: toastSlide 2.2s ease forwards;
+        }
+    </style>
+</head>
+<body class="theme-night dc-app min-h-screen flex flex-col">
+
+    <!-- Ana Çalışma Alanı -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+        <!-- Sol / Orta: Discord Simülasyon Penceresi -->
+        <section class="lg:col-span-8 dc-main rounded-2xl border dc-border overflow-hidden shadow-xl flex flex-col">
+            <!-- Kanal Üst Çubuğu, Sekmeler ve Tema Kontrolü -->
+            <div class="px-3 sm:px-4 py-3 border-b dc-border flex flex-col gap-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="dc-text-muted text-xl font-semibold">#</span>
+                        <span class="text-sm font-bold dc-text-header truncate">🎨 | 01-renk-rolleri</span>
+                    </div>
+
+                    <!-- Sekme Anahtarları -->
+                    <div class="flex items-center rounded-xl p-1 dc-input border gap-1 self-start sm:self-auto">
+                        <button type="button" id="tabRolesBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-indigo-600 text-white">
+                            Rol Listesi
+                        </button>
+                        <button type="button" id="tabChatBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition dc-text-muted hover:opacity-90">
+                            Sohbet &amp; Üye Listesi
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kompakt Tema ve Hızlı İşlem Satırı -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t dc-border">
+                    <div class="flex items-center rounded-xl p-1 dc-input border gap-1">
+                        <button type="button" data-theme="night" class="theme-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                            Discord Gece
+                        </button>
+                        <button type="button" data-theme="classic" class="theme-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                            Klasik Koyu
+                        </button>
+                        <button type="button" data-theme="light" class="theme-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                            Açık Tema
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="copyAllHeaderBtn" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white text-xs font-semibold shadow-sm transition">
+                            Tüm Hex Kodlarını Kopyala
+                        </button>
+                        <button type="button" id="resetHeaderBtn" class="px-3 py-1.5 rounded-xl dc-input border dc-border hover:opacity-90 active:scale-[0.98] dc-text-normal text-xs font-semibold transition">
+                            Sıfırla
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sekme 1: Rol Listesi (Doğrudan @Rol | Fiyat satırlarıyla başlar) -->
+            <div id="tabRolesPanel" class="p-2 sm:p-4 dc-scroll overflow-y-auto max-h-[70vh] lg:max-h-[76vh]">
+                <div id="rolesListContainer" class="flex flex-col gap-0.5"></div>
+            </div>
+
+            <!-- Sekme 2: Sohbet & Üye Listesi -->
+            <div id="tabChatPanel" class="hidden grid grid-cols-1 md:grid-cols-12 min-h-[460px] max-h-[70vh] lg:max-h-[76vh]">
+                <!-- Ortada Örnek Mesajlar -->
+                <div id="chatMessagesContainer" class="md:col-span-8 p-4 flex flex-col gap-4 dc-scroll overflow-y-auto max-h-[55vh] md:max-h-[76vh]"></div>
+                <!-- Sağda Çevrimiçi Üye Listesi -->
+                <aside class="md:col-span-4 dc-sidebar border-t md:border-t-0 md:border-l p-3 dc-scroll overflow-y-auto max-h-[40vh] md:max-h-[76vh]">
+                    <div class="dc-text-muted text-[11px] font-bold uppercase tracking-wider px-2 mb-2">
+                        Çevrimiçi — <span id="memberCount">20</span>
+                    </div>
+                    <div id="membersListContainer" class="flex flex-col gap-1"></div>
+                </aside>
+            </div>
+        </section>
+
+        <!-- Sağ: Renk Düzenleyici Paneli -->
+        <aside class="lg:col-span-4 dc-panel rounded-2xl border dc-border p-4 sm:p-5 shadow-xl flex flex-col gap-4 lg:sticky lg:top-5">
+            <div class="flex items-start justify-between gap-2 border-b dc-border pb-3">
+                <div>
+                    <div class="dc-text-muted text-[11px] font-bold uppercase tracking-wider">Renk Düzenleyici</div>
+                    <h2 id="editorRoleName" class="dc-text-header text-lg font-extrabold mt-0.5">Savaş</h2>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg dc-input border text-xs font-semibold dc-text-header whitespace-nowrap">
+                    <span id="editorRolePrice">35,000</span>
+                </span>
+            </div>
+
+            <!-- Canlı @Rol ve Sohbet Adı Önizleme Kutusu -->
+            <div class="rounded-xl p-4 border dc-border dc-main flex flex-col items-center justify-center gap-2.5 text-center">
+                <span class="dc-text-muted text-[11px] font-medium">Anlık @Rol &amp; Sohbet Adı Önizlemesi</span>
+                <div class="px-2 py-1 rounded-md text-xl sm:text-2xl font-bold inline-block">
+                    <span id="editorPreviewText" class="gradient-text">@Savaş</span>
+                </div>
+                <div class="flex items-center gap-2 text-xs dc-text-muted">
+                    <span>Sohbette:</span>
+                    <span id="editorPreviewChatName" class="gradient-text text-sm font-semibold">Savaş</span>
+                </div>
+                <div class="text-[11px] font-mono dc-text-muted">
+                    Aktif çıktı: <span id="editorEffectiveHexes" class="font-semibold dc-text-header">#0A0B0D → #4B505A</span>
+                </div>
+                <p id="editorRoleNote" class="dc-text-muted text-xs leading-relaxed mt-0.5"></p>
+            </div>
+
+            <!-- Kontrast Uyarısı -->
+            <div id="contrastWarningBox" class="hidden rounded-xl p-3 border text-xs leading-relaxed"></div>
+
+            <!-- 1. ve 2. Renk Seçiciler -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+                <!-- 1. Renk (Sol Uç) -->
+                <div class="rounded-xl p-3 dc-input border flex flex-col gap-2">
+                    <label for="hex1Text" class="text-xs font-semibold dc-text-header flex items-center justify-between">
+                        <span>1. Renk (Sol Uç)</span>
+                        <span id="hex1EffectiveBadge" class="text-[10px] font-mono dc-text-muted">Aktif: #0A0B0D</span>
+                    </label>
+                    <div class="flex items-center gap-2.5">
+                        <input type="color" id="hex1Picker" class="w-11 h-10 rounded-lg shrink-0" aria-label="1. Renk Seçici">
+                        <input type="text" id="hex1Text" maxlength="7" class="w-full px-3 py-2 rounded-lg dc-main border dc-border text-sm font-mono font-semibold dc-text-header uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="#0A0B0D">
+                    </div>
+                </div>
+
+                <!-- 2. Renk (Sağ Uç) -->
+                <div class="rounded-xl p-3 dc-input border flex flex-col gap-2">
+                    <label for="hex2Text" class="text-xs font-semibold dc-text-header flex items-center justify-between">
+                        <span>2. Renk (Sağ Uç)</span>
+                        <span id="hex2EffectiveBadge" class="text-[10px] font-mono dc-text-muted">Aktif: #4B505A</span>
+                    </label>
+                    <div class="flex items-center gap-2.5">
+                        <input type="color" id="hex2Picker" class="w-11 h-10 rounded-lg shrink-0" aria-label="2. Renk Seçici">
+                        <input type="text" id="hex2Text" maxlength="7" class="w-full px-3 py-2 rounded-lg dc-main border dc-border text-sm font-mono font-semibold dc-text-header uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="#4B505A">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Aksiyon Butonları -->
+            <div class="flex flex-col gap-2 pt-1">
+                <button type="button" id="copySingleBtn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white text-sm font-semibold shadow-md transition">
+                    Bu Karakterin Hex Kodunu Kopyala
+                </button>
+                <button type="button" id="copyAllBtn" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white text-sm font-semibold shadow-md transition">
+                    Tüm Hex Kodlarını Kopyala
+                </button>
+                <button type="button" id="resetBtn" class="w-full py-2.5 px-4 rounded-xl dc-input border dc-border hover:opacity-90 active:scale-[0.99] dc-text-normal text-sm font-semibold transition">
+                    Sıfırla
+                </button>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Bildirim Toast Kutusu -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold shadow-2xl pointer-events-none opacity-0 z-50">
+        Kopyalandı!
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // v20 localStorage anahtarı - güncel sıra ve renkler önbelleğe takılmadan doğrudan yüklensin
+            const STORAGE_KEY = 's01_discord_roles_v20';
+
+            // Tam olarak belirlenen sıradaki 20 Sıfır Bir karakteri ve benzersiz 2'li renk geçişleri
+            const DEFAULT_ROLES = [
+                { id: 'savas', name: 'Savaş', price: '35,000', hex1: '#0A0B0D', hex2: '#4B505A', preserveNeutral1: true, preserveNeutral2: true, note: 'Siyah – Açık Siyah: Koyudan açığa sade siyah geçişi.', sampleMsg: 'Mevzu kapandıysa herkes yerine geçsin.' },
+                { id: 'cio', name: 'Cio', price: '30,000', hex1: '#005CE6', hex2: '#38D9FF', preserveNeutral1: false, preserveNeutral2: false, note: 'Adidas Mavisi – Buz Mavisi', sampleMsg: 'Sıkıntı yok kardeşim, biz buradayız.' },
+                { id: 'ozgur', name: 'Özgür', price: '25,000', hex1: '#2563EB', hex2: '#EF4444', preserveNeutral1: false, preserveNeutral2: false, note: 'Gece Mavisi – Kırmızı', sampleMsg: 'Sakin olun, planlı hareket edelim.' },
+                { id: 'cihat', name: 'Cihat', price: '25,000', hex1: '#7E22CE', hex2: '#F43F5E', preserveNeutral1: false, preserveNeutral2: false, note: 'Koyu Mor – Gül Kırmızısı', sampleMsg: 'Kimse boş yapmasın, işimize bakalım.' },
+                { id: 'anafor', name: 'Anafor', price: '20,000', hex1: '#EA580C', hex2: '#FACC15', preserveNeutral1: false, preserveNeutral2: false, note: 'Ateş Turuncusu – Parlak Sarı', sampleMsg: 'Olay var dediler, hemen geldik!' },
+                { id: 'deniz', name: 'Deniz', price: '20,000', hex1: '#FFFFFF', hex2: '#BAE6FD', preserveNeutral1: true, preserveNeutral2: false, note: 'Saf Beyaz – Buz Mavisi', sampleMsg: 'Yaranı temizleyeyim, kıpırdama.' },
+                { id: 'berto', name: 'Berto', price: '20,000', hex1: '#2DD4BF', hex2: '#A855F7', preserveNeutral1: false, preserveNeutral2: false, note: 'Turkuaz – Neon Mor', sampleMsg: 'Valla benim haberim yoktu abi.' },
+                { id: 'cengo', name: 'Cengo', price: '20,000', hex1: '#FACC15', hex2: '#F43F5E', preserveNeutral1: false, preserveNeutral2: false, note: 'Altın Sarı – Mercan Pembe', sampleMsg: 'Bu işin sonu sağlam bitecek.' },
+                { id: 'burak', name: 'Burak', price: '20,000', hex1: '#0284C7', hex2: '#22C55E', preserveNeutral1: false, preserveNeutral2: false, note: 'Okyanus Mavisi – Yeşil', sampleMsg: 'Hazırız abi, ne zaman çıkıyoruz?' },
+                { id: 'cabbar', name: 'Cabbar', price: '20,000', hex1: '#881337', hex2: '#FB7185', preserveNeutral1: false, preserveNeutral2: false, note: 'Vişne Çürüğü – Açık Yakut', sampleMsg: 'Sabrımı zorlamasın kimse.' },
+                { id: 'garip', name: 'Garip', price: '20,000', hex1: '#F59E0B', hex2: '#EC4899', preserveNeutral1: false, preserveNeutral2: false, note: 'Bal Sarısı – Canlı Pembe', sampleMsg: 'Abi vallahi aklıma bi şey geldi.' },
+                { id: 'nesih', name: 'Nesih', price: '20,000', hex1: '#6366F1', hex2: '#F43F5E', preserveNeutral1: false, preserveNeutral2: false, note: 'Gece İndigosu – Gül Kırmızısı', sampleMsg: 'Her şeyin bir bedeli vardır.' },
+                { id: 'gokhan', name: 'Gökhan', price: '20,000', hex1: '#059669', hex2: '#22D3EE', preserveNeutral1: false, preserveNeutral2: false, note: 'Zümrüt Yeşil – Buz Turkuazı', sampleMsg: 'Sorunu çözdüm, devam edebiliriz.' },
+                { id: 'dogan', name: 'Doğan', price: '20,000', hex1: '#475569', hex2: '#2DD4BF', preserveNeutral1: false, preserveNeutral2: false, note: 'Çelik Grisi – Nane Turkuazı', sampleMsg: 'Görev neyse onu yaparız.' },
+                { id: 'irfo', name: 'İrfo', price: '20,000', hex1: '#D97706', hex2: '#38BDF8', preserveNeutral1: false, preserveNeutral2: false, note: 'Kehribar – Gök Mavisi', sampleMsg: 'Mahallede yeni haberler var.' },
+                { id: 'hulya', name: 'Hülya', price: '20,000', hex1: '#DB2777', hex2: '#A855F7', preserveNeutral1: false, preserveNeutral2: false, note: 'Fuşya – Lavanta Mor', sampleMsg: 'Dikkatli olun, kendinize zarar vermeyin.' },
+                { id: 'kenan', name: 'Avukat Kenan', price: '20,000', hex1: '#5B21B6', hex2: '#C4B5FD', preserveNeutral1: false, preserveNeutral2: false, note: 'Kraliyet Moru – Açık Lavanta', sampleMsg: 'Dosyayı inceledim, temiz çıkarız.' },
+                { id: 'tumer', name: 'Tümer Abi', price: '20,000', hex1: '#991B1B', hex2: '#1E3A8A', preserveNeutral1: false, preserveNeutral2: false, note: 'Koyu Kırmızı – Lacivert', sampleMsg: 'Gençler, haddinizi bilin.' },
+                { id: 'seyfi', name: 'Seyfi Dayı', price: '20,000', hex1: '#EA580C', hex2: '#06B6D4', preserveNeutral1: false, preserveNeutral2: false, note: 'Yanık Turuncu – Camgöbeği', sampleMsg: 'Eskiden bu mahalle böyle değildi.' },
+                { id: 'sami', name: 'Sami Ağa', price: '20,000', hex1: '#6B7280', hex2: '#E5E7EB', preserveNeutral1: true, preserveNeutral2: true, note: 'Gümüş Gri – Açık Gümüş: Sade, ağır ve temiz iki tonlu geçiş.', sampleMsg: 'Sözümüz senettir.' }
+            ];
+
+            // Tema arka plan hex değerleri (kontrast hesabı için)
+            const THEME_BG_HEX = {
+                night: '#1A1B1E',
+                classic: '#313338',
+                light: '#FFFFFF'
+            };
+
+            // Uygulama durumu
+            let roles = loadRoles();
+            let selectedRoleId = roles[0].id;
+            let currentTheme = 'night';
+
+            // DOM Referansları
+            const rolesListContainer = document.getElementById('rolesListContainer');
+            const chatMessagesContainer = document.getElementById('chatMessagesContainer');
+            const membersListContainer = document.getElementById('membersListContainer');
+            const memberCountEl = document.getElementById('memberCount');
+
+            const editorRoleName = document.getElementById('editorRoleName');
+            const editorRolePrice = document.getElementById('editorRolePrice');
+            const editorRoleNote = document.getElementById('editorRoleNote');
+            const editorPreviewText = document.getElementById('editorPreviewText');
+            const editorPreviewChatName = document.getElementById('editorPreviewChatName');
+            const editorEffectiveHexes = document.getElementById('editorEffectiveHexes');
+            const contrastWarningBox = document.getElementById('contrastWarningBox');
+
+            const hex1Picker = document.getElementById('hex1Picker');
+            const hex1Text = document.getElementById('hex1Text');
+            const hex1EffectiveBadge = document.getElementById('hex1EffectiveBadge');
+            const hex2Picker = document.getElementById('hex2Picker');
+            const hex2Text = document.getElementById('hex2Text');
+            const hex2EffectiveBadge = document.getElementById('hex2EffectiveBadge');
+
+            const themeBtns = document.querySelectorAll('.theme-btn');
+            const tabRolesBtn = document.getElementById('tabRolesBtn');
+            const tabChatBtn = document.getElementById('tabChatBtn');
+            const tabRolesPanel = document.getElementById('tabRolesPanel');
+            const tabChatPanel = document.getElementById('tabChatPanel');
+            const copySingleBtn = document.getElementById('copySingleBtn');
+            const copyAllBtn = document.getElementById('copyAllBtn');
+            const copyAllHeaderBtn = document.getElementById('copyAllHeaderBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const resetHeaderBtn = document.getElementById('resetHeaderBtn');
+            const toastEl = document.getElementById('toast');
+
+            // LocalStorage okuma
+            function loadRoles() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (Array.isArray(parsed) && parsed.length === DEFAULT_ROLES.length) {
+                            return parsed;
+                        }
+                    }
+                } catch (e) {
+                    // Depolama okunamazsa varsayılanları döndür
+                }
+                return DEFAULT_ROLES.map(function (r) { return Object.assign({}, r); });
+            }
+
+            // LocalStorage yazma
+            function saveRoles() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(roles));
+                } catch (e) {
+                    // Depolama yazılamazsa sessizce geç
+                }
+            }
+
+            // Hex doğrulama
+            function isValidHex(val) {
+                return /^#[0-9A-Fa-f]{6}$/.test(val);
+            }
+
+            // Hex -> RGB dönüşümü
+            function hexToRgb(hex) {
+                const clean = (hex || '').replace('#', '');
+                if (clean.length !== 6) return { r: 0, g: 0, b: 0 };
+                return {
+                    r: parseInt(clean.substring(0, 2), 16),
+                    g: parseInt(clean.substring(2, 4), 16),
+                    b: parseInt(clean.substring(4, 6), 16)
+                };
+            }
+
+            // RGB -> Hex dönüşümü
+            function rgbToHex(r, g, b) {
+                const toHex = function (n) {
+                    const clamped = Math.max(0, Math.min(255, Math.round(n)));
+                    return clamped.toString(16).padStart(2, '0');
+                };
+                return ('#' + toHex(r) + toHex(g) + toHex(b)).toUpperCase();
+            }
+
+            // RGB -> HSL dönüşümü
+            function rgbToHsl(r, g, b) {
+                const rn = r / 255;
+                const gn = g / 255;
+                const bn = b / 255;
+                const max = Math.max(rn, gn, bn);
+                const min = Math.min(rn, gn, bn);
+                let h = 0;
+                let s = 0;
+                const l = (max + min) / 2;
+
+                if (max !== min) {
+                    const d = max - min;
+                    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+                    switch (max) {
+                        case rn: h = (gn - bn) / d + (gn < bn ? 6 : 0); break;
+                        case gn: h = (bn - rn) / d + 2; break;
+                        case bn: h = (rn - gn) / d + 4; break;
+                    }
+                    h /= 6;
+                }
+                return { h: h, s: s, l: l };
+            }
+
+            // HSL -> RGB dönüşümü
+            function hslToRgb(h, s, l) {
+                if (s === 0) {
+                    const v = l * 255;
+                    return { r: v, g: v, b: v };
+                }
+                const hue2rgb = function (p, q, t) {
+                    let tt = t;
+                    if (tt < 0) tt += 1;
+                    if (tt > 1) tt -= 1;
+                    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+                    if (tt < 1 / 2) return q;
+                    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+                    return p;
+                };
+                const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+                const p = 2 * l - q;
+                return {
+                    r: hue2rgb(p, q, h + 1 / 3) * 255,
+                    g: hue2rgb(p, q, h) * 255,
+                    b: hue2rgb(p, q, h - 1 / 3) * 255
+                };
+            }
+
+            /**
+             * Dahili HSL tabanlı canlılık artışı (+15% doygunluk & hafif parlaklık boost)
+             * Her zaman aktiftir; Savaş, Sami Ağa ve Deniz'in nötr uçları korunur.
+             */
+            function boostColor(hex, preserveNeutral) {
+                if (!isValidHex(hex)) return (hex || '#000000').toUpperCase();
+                if (preserveNeutral) return hex.toUpperCase();
+
+                const upper = hex.toUpperCase();
+                if (upper === '#0A0B0D' || upper === '#FFFFFF') return upper;
+
+                const rgb = hexToRgb(upper);
+                const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+
+                if (hsl.s < 0.08 && (hsl.l < 0.12 || hsl.l > 0.92)) {
+                    return upper;
+                }
+
+                const boostedS = Math.min(1, hsl.s + 0.15);
+                const boostedL = hsl.l > 0.85 ? hsl.l : Math.min(0.88, hsl.l + 0.04);
+
+                const outRgb = hslToRgb(hsl.h, boostedS, boostedL);
+                return rgbToHex(outRgb.r, outRgb.g, outRgb.b);
+            }
+
+            function getEffectiveColors(role) {
+                return {
+                    hex1: boostColor(role.hex1, role.preserveNeutral1),
+                    hex2: boostColor(role.hex2, role.preserveNeutral2)
+                };
+            }
+
+            function getLuminance(hex) {
+                const rgb = hexToRgb(hex);
+                const transform = function (c) {
+                    const cn = c / 255;
+                    return cn <= 0.03928 ? cn / 12.92 : Math.pow((cn + 0.055) / 1.055, 2.4);
+                };
+                return 0.2126 * transform(rgb.r) + 0.7152 * transform(rgb.g) + 0.0722 * transform(rgb.b);
+            }
+
+            function getContrastRatio(hexA, hexB) {
+                const lumA = getLuminance(hexA);
+                const lumB = getLuminance(hexB);
+                const bright = Math.max(lumA, lumB);
+                const dark = Math.min(lumA, lumB);
+                return (bright + 0.05) / (dark + 0.05);
+            }
+
+            function getInitials(name) {
+                const parts = name.trim().split(/\s+/);
+                if (parts.length >= 2) {
+                    return (parts[0][0] + parts[1][0]).toUpperCase();
+                }
+                return name.substring(0, 2).toUpperCase();
+            }
+
+            function getSelectedRole() {
+                return roles.find(function (r) { return r.id === selectedRoleId; }) || roles[0];
+            }
+
+            function showToast(msg) {
+                toastEl.textContent = msg;
+                toastEl.classList.remove('toast-show');
+                void toastEl.offsetWidth;
+                toastEl.classList.add('toast-show');
+            }
+
+            function applyTheme(theme) {
+                currentTheme = theme;
+                document.body.classList.remove('theme-night', 'theme-classic', 'theme-light');
+                document.body.classList.add('theme-' + theme);
+
+                themeBtns.forEach(function (btn) {
+                    const isActive = btn.getAttribute('data-theme') === theme;
+                    if (isActive) {
+                        btn.classList.add('bg-indigo-600', 'text-white');
+                        btn.classList.remove('dc-text-muted');
+                    } else {
+                        btn.classList.remove('bg-indigo-600', 'text-white');
+                        btn.classList.add('dc-text-muted');
+                    }
+                });
+
+                renderAll();
+            }
+
+            // Rol Listesi (Doğrudan @Rol | Fiyat satırları)
+            function renderRolesList() {
+                rolesListContainer.innerHTML = '';
+
+                roles.forEach(function (role, index) {
+                    const eff = getEffectiveColors(role);
+
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    row.className = 'dc-role-row w-full text-left px-3 py-2 rounded-lg border-l-4 border-transparent flex items-center justify-between gap-2 cursor-pointer' +
+                        (role.id === selectedRoleId ? ' selected' : '');
+
+                    const leftGroup = document.createElement('div');
+                    leftGroup.className = 'flex items-center gap-2 min-w-0';
+
+                    const rankBadge = document.createElement('span');
+                    rankBadge.className = 'text-[11px] font-mono dc-text-muted w-6 shrink-0';
+                    rankBadge.textContent = '#' + (index + 1);
+
+                    // Opak kutu yok: tamamen şeffaf, sadece @Rol metninin harfleri gradyan
+                    const text = document.createElement('span');
+                    text.className = 'gradient-text text-[15px] font-semibold leading-snug';
+                    text.textContent = '@' + role.name;
+                    text.style.backgroundImage = 'linear-gradient(90deg, ' + eff.hex1 + ', ' + eff.hex2 + ')';
+
+                    const sep = document.createElement('span');
+                    sep.className = 'dc-text-muted text-sm font-medium';
+                    sep.textContent = '|';
+
+                    const price = document.createElement('span');
+                    price.className = 'dc-text-header text-sm font-semibold whitespace-nowrap';
+                    price.textContent = role.price;
+
+                    leftGroup.appendChild(rankBadge);
+                    leftGroup.appendChild(text);
+                    leftGroup.appendChild(sep);
+                    leftGroup.appendChild(price);
+
+                    const hexPreview = document.createElement('span');
+                    hexPreview.className = 'hidden sm:inline-block font-mono text-[11px] dc-text-muted whitespace-nowrap';
+                    hexPreview.textContent = eff.hex1 + ' → ' + eff.hex2;
+
+                    row.appendChild(leftGroup);
+                    row.appendChild(hexPreview);
+
+                    row.addEventListener('click', function () {
+                        selectedRoleId = role.id;
+                        renderAll();
+                    });
+
+                    rolesListContainer.appendChild(row);
+                });
+            }
+
+            // Sohbet & Üye Listesi önizlemesi
+            function renderChatAndMembers() {
+                chatMessagesContainer.innerHTML = '';
+                membersListContainer.innerHTML = '';
+                memberCountEl.textContent = String(roles.length);
+
+                roles.forEach(function (role, idx) {
+                    const eff = getEffectiveColors(role);
+
+                    const msgRow = document.createElement('div');
+                    msgRow.className = 'flex items-start gap-3 p-2 rounded-lg dc-role-row cursor-pointer' +
+                        (role.id === selectedRoleId ? ' selected' : '');
+
+                    const avatar = document.createElement('div');
+                    avatar.className = 'w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-white text-xs font-bold shadow-sm select-none';
+                    avatar.style.backgroundImage = 'linear-gradient(135deg, ' + eff.hex1 + ', ' + eff.hex2 + ')';
+                    avatar.textContent = getInitials(role.name);
+
+                    const body = document.createElement('div');
+                    body.className = 'min-w-0 flex-1';
+
+                    const meta = document.createElement('div');
+                    meta.className = 'flex items-baseline gap-2 flex-wrap';
+
+                    const nameEl = document.createElement('span');
+                    nameEl.className = 'gradient-text text-[15px] font-semibold';
+                    nameEl.textContent = role.name;
+                    nameEl.style.backgroundImage = 'linear-gradient(90deg, ' + eff.hex1 + ', ' + eff.hex2 + ')';
+
+                    const timeEl = document.createElement('span');
+                    timeEl.className = 'dc-text-muted text-[11px]';
+                    const minute = String((10 + idx * 2) % 60).padStart(2, '0');
+                    timeEl.textContent = 'Bugün 13:' + minute;
+
+                    meta.appendChild(nameEl);
+                    meta.appendChild(timeEl);
+
+                    const textEl = document.createElement('p');
+                    textEl.className = 'text-sm mt-0.5 leading-relaxed';
+                    textEl.textContent = role.sampleMsg;
+
+                    body.appendChild(meta);
+                    body.appendChild(textEl);
+
+                    msgRow.appendChild(avatar);
+                    msgRow.appendChild(body);
+
+                    msgRow.addEventListener('click', function () {
+                        selectedRoleId = role.id;
+                        renderAll();
+                    });
+
+                    chatMessagesContainer.appendChild(msgRow);
+
+                    const memberRow = document.createElement('div');
+                    memberRow.className = 'flex items-center gap-2.5 px-2 py-1.5 rounded-lg dc-role-row cursor-pointer' +
+                        (role.id === selectedRoleId ? ' selected' : '');
+
+                    const mAvatarWrap = document.createElement('div');
+                    mAvatarWrap.className = 'relative shrink-0';
+
+                    const mAvatar = document.createElement('div');
+                    mAvatar.className = 'w-8 h-8 rounded-full flex items-center justify-center text-white text-[11px] font-bold select-none';
+                    mAvatar.style.backgroundImage = 'linear-gradient(135deg, ' + eff.hex1 + ', ' + eff.hex2 + ')';
+                    mAvatar.textContent = getInitials(role.name);
+
+                    const statusDot = document.createElement('span');
+                    statusDot.className = 'w-3 h-3 rounded-full bg-emerald-500 border-2 absolute -bottom-0.5 -right-0.5';
+                    statusDot.style.borderColor = 'var(--dc-bg-sidebar)';
+
+                    mAvatarWrap.appendChild(mAvatar);
+                    mAvatarWrap.appendChild(statusDot);
+
+                    const mName = document.createElement('span');
+                    mName.className = 'gradient-text text-sm font-medium truncate';
+                    mName.textContent = role.name;
+                    mName.style.backgroundImage = 'linear-gradient(90deg, ' + eff.hex1 + ', ' + eff.hex2 + ')';
+
+                    memberRow.appendChild(mAvatarWrap);
+                    memberRow.appendChild(mName);
+
+                    memberRow.addEventListener('click', function () {
+                        selectedRoleId = role.id;
+                        renderAll();
+                    });
+
+                    membersListContainer.appendChild(memberRow);
+                });
+            }
+
+            // Sağ panel düzenleyiciyi güncelle
+            function renderEditor() {
+                const role = getSelectedRole();
+                const eff = getEffectiveColors(role);
+
+                editorRoleName.textContent = role.name;
+                editorRolePrice.textContent = role.price;
+                editorRoleNote.textContent = role.note;
+
+                editorPreviewText.textContent = '@' + role.name;
+                editorPreviewText.style.backgroundImage = 'linear-gradient(90deg, ' + eff.hex1 + ', ' + eff.hex2 + ')';
+
+                editorPreviewChatName.textContent = role.name;
+                editorPreviewChatName.style.backgroundImage = 'linear-gradient(90deg, ' + eff.hex1 + ', ' + eff.hex2 + ')';
+
+                editorEffectiveHexes.textContent = eff.hex1 + ' → ' + eff.hex2;
+
+                hex1Picker.value = role.hex1;
+                hex1Text.value = role.hex1.toUpperCase();
+                hex1EffectiveBadge.textContent = 'Aktif: ' + eff.hex1;
+
+                hex2Picker.value = role.hex2;
+                hex2Text.value = role.hex2.toUpperCase();
+                hex2EffectiveBadge.textContent = 'Aktif: ' + eff.hex2;
+
+                const bgHex = THEME_BG_HEX[currentTheme];
+                const c1 = getContrastRatio(eff.hex1, bgHex);
+                const c2 = getContrastRatio(eff.hex2, bgHex);
+                const maxC = Math.max(c1, c2);
+                const minC = Math.min(c1, c2);
+
+                if (maxC < 3.0) {
+                    contrastWarningBox.classList.remove('hidden', 'border-amber-500/40', 'bg-amber-500/10', 'text-amber-300');
+                    contrastWarningBox.classList.add('border-rose-500/40', 'bg-rose-500/10', 'text-rose-300');
+                    contrastWarningBox.textContent = 'Düşük kontrast uyarısı: Bu gradyan seçili temada zor okunabilir (en yüksek oran ' + maxC.toFixed(2) + ':1).';
+                } else if (minC < 2.0) {
+                    contrastWarningBox.classList.remove('hidden', 'border-rose-500/40', 'bg-rose-500/10', 'text-rose-300');
+                    contrastWarningBox.classList.add('border-amber-500/40', 'bg-amber-500/10', 'text-amber-300');
+                    contrastWarningBox.textContent = 'Bilgi: Uçlardan biri bu temada arka plana yaklaşıyor (' + minC.toFixed(2) + ':1), diğer uç (' + maxC.toFixed(2) + ':1) okunabilirliği taşıyor.';
+                } else {
+                    contrastWarningBox.classList.add('hidden');
+                }
+            }
+
+            function renderAll() {
+                renderRolesList();
+                renderChatAndMembers();
+                renderEditor();
+            }
+
+            function updateSelectedHex(which, value) {
+                const role = getSelectedRole();
+                const normalized = value.toUpperCase();
+                if (!isValidHex(normalized)) return;
+
+                if (which === 1) {
+                    role.hex1 = normalized;
+                    role.preserveNeutral1 = false;
+                } else {
+                    role.hex2 = normalized;
+                    role.preserveNeutral2 = false;
+                }
+                saveRoles();
+                renderAll();
+            }
+
+            function copyText(text, successMsg) {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.left = '-9999px';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast(successMsg);
+                } catch (err) {
+                    showToast('Kopyalanamadı');
+                }
+                document.body.removeChild(textarea);
+            }
+
+            function copySingleHexCode() {
+                const role = getSelectedRole();
+                const eff = getEffectiveColors(role);
+                const output = role.name + ' | ' + eff.hex1 + ' -> ' + eff.hex2;
+                copyText(output, role.name + ' hex kodu kopyalandı!');
+            }
+
+            function copyAllHexCodes() {
+                const lines = roles.map(function (r) {
+                    const eff = getEffectiveColors(r);
+                    return r.name + ' | ' + eff.hex1 + ' -> ' + eff.hex2 + ' (' + r.price + ')';
+                });
+                const output = lines.join('\n');
+                copyText(output, 'Tüm hex kodları kopyalandı!');
+            }
+
+            function resetDefaults() {
+                roles = DEFAULT_ROLES.map(function (r) { return Object.assign({}, r); });
+                selectedRoleId = roles[0].id;
+                saveRoles();
+                renderAll();
+                showToast('Varsayılanlara sıfırlandı!');
+            }
+
+            // Olay Dinleyicileri
+            themeBtns.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    applyTheme(btn.getAttribute('data-theme'));
+                });
+            });
+
+            tabRolesBtn.addEventListener('click', function () {
+                tabRolesPanel.classList.remove('hidden');
+                tabChatPanel.classList.add('hidden');
+                tabRolesBtn.classList.add('bg-indigo-600', 'text-white');
+                tabRolesBtn.classList.remove('dc-text-muted');
+                tabChatBtn.classList.remove('bg-indigo-600', 'text-white');
+                tabChatBtn.classList.add('dc-text-muted');
+            });
+
+            tabChatBtn.addEventListener('click', function () {
+                tabChatPanel.classList.remove('hidden');
+                tabRolesPanel.classList.add('hidden');
+                tabChatBtn.classList.add('bg-indigo-600', 'text-white');
+                tabChatBtn.classList.remove('dc-text-muted');
+                tabRolesBtn.classList.remove('bg-indigo-600', 'text-white');
+                tabRolesBtn.classList.add('dc-text-muted');
+            });
+
+            hex1Picker.addEventListener('input', function (e) {
+                updateSelectedHex(1, e.target.value);
+            });
+            hex1Text.addEventListener('input', function (e) {
+                let v = e.target.value.trim();
+                if (!v.startsWith('#') && v.length === 6) v = '#' + v;
+                if (isValidHex(v)) updateSelectedHex(1, v);
+            });
+
+            hex2Picker.addEventListener('input', function (e) {
+                updateSelectedHex(2, e.target.value);
+            });
+            hex2Text.addEventListener('input', function (e) {
+                let v = e.target.value.trim();
+                if (!v.startsWith('#') && v.length === 6) v = '#' + v;
+                if (isValidHex(v)) updateSelectedHex(2, v);
+            });
+
+            copySingleBtn.addEventListener('click', copySingleHexCode);
+            copyAllBtn.addEventListener('click', copyAllHexCodes);
+            copyAllHeaderBtn.addEventListener('click', copyAllHexCodes);
+            resetBtn.addEventListener('click', resetDefaults);
+            resetHeaderBtn.addEventListener('click', resetDefaults);
+
+            // Başlat
+            applyTheme(currentTheme);
+        })();
+    </script>
+</body>
+</html>
